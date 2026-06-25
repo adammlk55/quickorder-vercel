@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  KITCHEN
+  WAITER
+  DELIVERY
+}
+
+enum OrderType {
+  DINE_IN
+  DELIVERY
+  TAKEAWAY
+}
+
+enum DeliveryStatus {
+  PENDING_ASSIGNMENT
+  ASSIGNED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  OTHER
+}
+
+model Setting {
+  id              Int      @id @default(1)
+  name            String
+  logoUrl         String?
+  bannerUrl       String?
+  phone           String?
+  whatsapp        String?
+  address         String?
+  currency        String   @default("MAD")
+  taxRate         Decimal  @default(0) @db.Decimal(5, 2)
+  serviceCharge   Decimal  @default(0) @db.Decimal(5, 2)
+  openingHours    Json?
+  primaryColor    String   @default("#059669")
+  secondaryColor  String   @default("#047857")
+  accentColor     String   @default("#10b981")
+  backgroundColor String   @default("#f9fafb")
+  textColor       String   @default("#111827")
+  updatedAt       DateTime @updatedAt
+}
+
+model User {
+  id               Int                     @id @default(autoincrement())
+  name             String
+  email            String                  @unique
+  phone            String?
+  passwordHash     String
+  role             Role
+  isActive         Boolean                 @default(true)
+  orders           Order[]                 @relation("WaiterOrders")
+  paidOrders       Order[]                 @relation("PaidByUser")
+  deliveries       Order[]                 @relation("DeliveryPerson")
+  tableAssignments WaiterTableAssignment[]
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  sortOrder Int       @default(0)
+  isActive  Boolean   @default(true)
+  imageUrl  String?
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id          Int         @id @default(autoincrement())
+  name        String      @unique
+  description String?
+  price       Decimal     @db.Decimal(10, 2)
+  imageUrls   String[]    @default([])
+  isAvailable Boolean     @default(true)
+  stockStatus Boolean     @default(true)
+  sortOrder   Int         @default(0)
+  categoryId  Int
+  category    Category    @relation(fields: [categoryId], references: [id])
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([categoryId])
+}
+
+model Table {
+  id                Int                     @id @default(autoincrement())
+  number            Int                     @unique
+  label             String?
+  qrCodeUrl         String?
+  isActive          Boolean                 @default(true)
+  orders            Order[]
+  waiterAssignments WaiterTableAssignment[]
+  createdAt         DateTime                @default(now())
+}
+
+model WaiterTableAssignment {
+  id        Int      @id @default(autoincrement())
+  waiterId  Int
+  waiter    User     @relation(fields: [waiterId], references: [id], onDelete: Cascade)
+  tableId   Int      @unique
+  table     Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([waiterId])
+}
+
+model Order {
+  id                Int             @id @default(autoincrement())
+  code              String          @unique
+  orderType         OrderType       @default(DINE_IN)
+  status            OrderStatus     @default(PENDING)
+  notes             String?
+  total             Decimal         @default(0) @db.Decimal(10, 2)
+  tableId           Int?
+  table             Table?          @relation(fields: [tableId], references: [id])
+  waiterId          Int?
+  waiter            User?           @relation("WaiterOrders", fields: [waiterId], references: [id])
+  items             OrderItem[]
+  paymentStatus     PaymentStatus   @default(UNPAID)
+  paymentMethod     PaymentMethod?
+  cashPaidAmount    Decimal         @default(0) @db.Decimal(10, 2)
+  cardPaidAmount    Decimal         @default(0) @db.Decimal(10, 2)
+  otherPaidAmount   Decimal         @default(0) @db.Decimal(10, 2)
+  amountReceived    Decimal?        @db.Decimal(10, 2)
+  changeDue         Decimal         @default(0) @db.Decimal(10, 2)
+  paidAt            DateTime?
+  paidById          Int?
+  paidBy            User?           @relation("PaidByUser", fields: [paidById], references: [id])
+  customerName      String?
+  customerPhone     String?
+  deliveryAddress   String?
+  deliveryLatitude  Float?
+  deliveryLongitude Float?
+  deliveryNotes     String?
+  deliveryStatus    DeliveryStatus?
+  deliveryFee       Decimal         @default(0) @db.Decimal(10, 2)
+  deliveryPersonId  Int?
+  deliveryPerson    User?           @relation("DeliveryPerson", fields: [deliveryPersonId], references: [id])
+  deliveredAt       DateTime?
+  placedAt          DateTime        @default(now())
+  preparingAt       DateTime?
+  readyAt           DateTime?
+  completedAt       DateTime?
+  updatedAt         DateTime        @updatedAt
+
+  @@index([status])
+  @@index([tableId])
+  @@index([paymentStatus])
+  @@index([orderType])
+  @@index([deliveryStatus])
+  @@index([deliveryPersonId])
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   Int
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  name      String
+  unitPrice Decimal @db.Decimal(10, 2)
+  quantity  Int
+  notes     String?
+
+  @@index([orderId])
+}
+
+model RealtimeEvent {
+  id        BigInt   @id @default(autoincrement())
+  channel   String
+  type      String
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@index([channel, id])
+  @@index([createdAt])
+}
