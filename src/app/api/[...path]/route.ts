@@ -57,11 +57,23 @@ function enumValue<T extends Record<string, string>>(enumObject: T, value: unkno
   return typeof value === "string" && Object.values(enumObject).includes(value) ? (value as T[keyof T]) : fallback;
 }
 
+const defaultSettings = {
+  name: "QuickOrder",
+  currency: "MAD",
+  taxRate: 0,
+  serviceCharge: 0,
+  primaryColor: "#059669",
+  secondaryColor: "#047857",
+  accentColor: "#10b981",
+  backgroundColor: "#f9fafb",
+  textColor: "#111827",
+} satisfies Omit<Prisma.SettingUncheckedCreateInput, "id">;
+
 async function ensureSettings() {
   return db().setting.upsert({
     where: { id: 1 },
     update: {},
-    create: { id: 1, name: "QuickOrder", currency: "MAD" },
+    create: { id: 1, ...defaultSettings },
   });
 }
 
