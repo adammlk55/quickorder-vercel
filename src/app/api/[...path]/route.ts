@@ -131,14 +131,34 @@ async function handleMenu() {
     db().category.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      include: {
+      select: {
+        id: true,
+        name: true,
+        sortOrder: true,
+        isActive: true,
+        imageUrl: true,
         products: {
           where: { isAvailable: true, stockStatus: true },
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            price: true,
+            imageUrls: true,
+            isAvailable: true,
+            stockStatus: true,
+            sortOrder: true,
+            categoryId: true,
+          },
         },
       },
     }),
-    db().table.findMany({ where: { isActive: true }, orderBy: { number: "asc" } }),
+    db().table.findMany({
+      where: { isActive: true },
+      orderBy: { number: "asc" },
+      select: { id: true, number: true, label: true, qrCodeUrl: true, isActive: true },
+    }),
   ]);
 
   return json({ settings, categories, tables });
